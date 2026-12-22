@@ -71,7 +71,7 @@ h2{font-size:19px;font-weight:700;margin-bottom:8px}
 <ul class="pledge"><li>회원 관리와 연락에만 쓰겠습니다.</li><li>캡처하거나 다른 사람에게 보내지 않겠습니다.</li><li>링크와 비밀번호를 알려 주지 않겠습니다.</li><li>담당이 바뀌거나 폰을 잃어버리면 바로 알리겠습니다.</li></ul>
 <button class="go">약속하고 명단 보기</button><p class="err" role="alert"></p></main></template>
 <template id="t-main"><div class="secret"><header class="top"><div class="logobox"></div><button class="plain" id="out">닫기</button></header>
-<main><h1 id="ttl"></h1><p class="meta" id="meta"></p><div class="nums"><div class="big" id="all"></div><dl><div><dt>최근 7일 가입</dt><dd id="n7"></dd></div><div><dt>특별회원</dt><dd id="ns"></dd></div><div><dt>연납</dt><dd id="ny"></dd></div></dl></div>
+<main><h1 id="ttl"></h1><p class="meta" id="meta"></p><div class="nums"><div class="big" id="all"></div><dl><div><dt>최근 7일 가입</dt><dd id="n7"></dd></div><div><dt>특별회원</dt><dd id="ns"></dd></div><div><dt>연납 입금</dt><dd id="ny"></dd></div></dl></div>
 <h2>사는 곳별 인원</h2><div class="gu" id="gu"></div>
 <div class="find"><div class="row2"><input id="q" type="search" aria-label="이름, 전화번호, 추천인 찾기" placeholder="이름, 전화번호, 추천인" autocomplete="off"><select id="sort" aria-label="순서"><option value="new">최근 가입순</option><option value="name">이름순</option></select></div><p class="count" id="count" aria-live="polite"></p></div>
 <ul class="list" id="list"></ul></main></div></template>
@@ -101,13 +101,13 @@ function pin(note){close_();show('#t-pin');var i=$('#pin'),e=$('#e'),b=app.query
    if(!fail(r)){e.textContent=r.error==='pin'?'비밀번호가 달라요. '+r.left+'번 더 틀리면 잠겨요.':'다시 시도해 주세요.';i.value='';i.focus()}
   }catch(x){e.textContent='연결이 안 돼요. 인터넷을 확인하고 다시 눌러 주세요.'}b.disabled=false;b.textContent='들어가기'}}
 function agree(){show('#t-agree');var b=app.querySelector('.go');b.onclick=async function(){b.disabled=true;try{var r=await call({a:'agree',sid:sid});if(r.ok)return load();fail(r)}catch(x){app.querySelector('.err').textContent='연결이 안 돼요. 다시 눌러 주세요.'}b.disabled=false}}
-async function load(){try{var r=await call({a:'list',sid:sid})}catch(x){return pin('연결이 안 돼요. 다시 시도해 주세요.')}if(!r.ok){fail(r);return}data=r;until=r.until;pick='';main()}
+async function load(){try{var r=await call({a:'list',sid:sid})}catch(x){return pin('연결이 안 돼요. 다시 시도해 주세요.')}if(!r.ok){if(!fail(r))pin('명단을 불러오지 못했어요. 잠시 뒤 다시 넣어 주세요.');return}data=r;until=r.until;pick='';main()}
 function days(s){var m=String(s).match(/^(\d\d)(\d\d)(\d\d)$/);return m?(data.now-new Date(2000+ +m[1],m[2]-1,+m[3]))/864e5:1e9}
 function date(s){var m=String(s).match(/^(\d\d)(\d\d)(\d\d)$/);return m?'20'+m[1]+'. '+ +m[2]+'. '+ +m[3]+'.':s}
 function main(){show('#t-main');var R=data.rows,t=new Date(data.now),hm=t.getHours()+':'+('0'+t.getMinutes()).slice(-2);
  $('#ttl').textContent=data.region+' 회원 현황';$('#meta').textContent=data.name+' 님 · 오늘 '+hm+' 기준';
  $('#all').replaceChildren(String(R.length),el('small','명'));
- $('#n7').textContent=R.filter(function(r){return days(r['가입일'])<7}).length+'명';$('#ns').textContent=R.filter(function(r){return r['분류']==='특별회원'}).length+'명';$('#ny').textContent=R.filter(function(r){return r['연납']}).length+'명';
+ $('#n7').textContent=R.filter(function(r){return days(r['가입일'])<7}).length+'명';$('#ns').textContent=R.filter(function(r){return r['분류']==='특별회원'}).length+'명';$('#ny').textContent=R.filter(function(r){return r['연납']==='입금완료'}).length+'/'+R.filter(function(r){return r['연납']}).length+'명';
  var c={};R.forEach(function(r){var g=r['지역']||'미확인';c[g]=(c[g]||0)+1});var ks=Object.keys(c).sort(function(a,b){return c[b]-c[a]||a.localeCompare(b,'ko')}),mx=c[ks[0]]||1;
  ks.forEach(function(k){var b=el('button'),bar=el('span'),i=el('i');i.style.width=Math.max(3,c[k]/mx*100)+'%';bar.append(i);b.append(el('span',k),bar,el('span',c[k]+'명'));b.setAttribute('aria-pressed','false');b.onclick=function(){pick=pick===k?'':k;$('#gu').querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x===b&&!!pick))});draw();if(pick)$('.find').scrollIntoView({block:'start'})};$('#gu').append(b)});
  $('#q').oninput=draw;$('#sort').onchange=draw;$('#out').onclick=function(){call({a:'logout',sid:sid}).catch(function(){});pin('닫았어요.')};
@@ -118,9 +118,9 @@ function draw(){var q=$('#q').value.trim().toLowerCase(),d=q.replace(/\D/g,''),s
  L.sort(function(a,b){return s==='name'?a['이름'].localeCompare(b['이름'],'ko'):String(b['가입일']).localeCompare(String(a['가입일']))});
  $('#count').textContent=(pick?pick+' ':'')+L.length+'명'+(pick?' · 위에서 다시 누르면 전체가 보여요':'');
  $('#list').replaceChildren.apply($('#list'),L.length?L.map(item):[el('li','찾는 회원이 없어요. 이름이나 번호를 다시 확인해 주세요.','none')])}
-function item(r){var li=el('li'),p=el('div',null,'p'),b=el('button'),a=el('a',r['연락처']);b.append(el('b',r['이름']));if(r['분류']==='특별회원')b.append(el('em','특별회원'));b.append(el('span',(r['지역']||'지역 미확인')+' · '+date(r['가입일'])+' 가입'));b.setAttribute('aria-expanded','false');
+function item(r){var li=el('li'),p=el('div',null,'p'),b=el('button'),a=el('a',r['연락처']);b.append(el('b',r['이름']));if(r['분류']==='특별회원')b.append(el('em','특별회원'));b.append(el('span',(r['지역']||'지역 미확인')+' · '+(r['가입일']?date(r['가입일'])+' 가입':'가입일 미확인')));b.setAttribute('aria-expanded','false');
  a.href='tel:'+r['연락처'].replace(/[^\d+]/g,'');a.setAttribute('aria-label',r['이름']+'에게 전화 '+r['연락처']);p.append(b,a);li.append(p);
- b.onclick=function(){var m=li.querySelector('.more');if(m){m.remove();b.setAttribute('aria-expanded','false');return}m=el('dl',null,'more');['분류','추천인','연납','비고','활동사항'].forEach(function(k){m.append(el('dt',k),el('dd',r[k]||'없음'))});li.append(m);b.setAttribute('aria-expanded','true')};return li}
+ b.onclick=function(){var m=li.querySelector('.more');if(m){m.remove();b.setAttribute('aria-expanded','false');return}m=el('dl',null,'more');['분류','추천인','연납','비고','활동사항'].forEach(function(k){if(r[k])m.append(el('dt',k),el('dd',r[k]))});li.append(m);b.setAttribute('aria-expanded','true')};return li}
 function mark(t){var e=t.replace(/[<>&"']/g,'');$('#mark').style.backgroundImage='url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="230" height="130"><text x="115" y="70" text-anchor="middle" transform="rotate(-20 115 65)" font-family="sans-serif" font-size="15" fill="#14161f" fill-opacity=".1">'+e+'</text></svg>')+'")'}
 // 다른 앱으로 넘어가면 가림(최근 앱 목록에 명단이 안 보이게)
 document.addEventListener('visibilitychange',function(){$('#cover').hidden=!(document.hidden&&data);if(!document.hidden&&data&&Date.now()>=until)pin('30분이 지나 닫았어요. 다시 넣어 주세요.')});
